@@ -944,12 +944,18 @@ export function DashboardClient({
                     Đổi mã PIN mới (4–12 số)
                   </label>
                   <input
-                    type="password"
+                    type="text"
+                    name="edit_qr_pin_optional"
+                    autoComplete="off"
                     inputMode="numeric"
                     value={editPinCode}
-                    onChange={(e) => setEditPinCode(e.target.value)}
+                    onChange={(e) =>
+                      setEditPinCode(
+                        e.target.value.replace(/\D/g, "").slice(0, 12)
+                      )
+                    }
                     placeholder="Để trống nếu giữ nguyên"
-                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs"
+                    className="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs font-mono"
                   />
                 </div>
               </div>

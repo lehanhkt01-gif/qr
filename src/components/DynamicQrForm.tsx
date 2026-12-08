@@ -37,6 +37,7 @@ export function DynamicQrForm({
   const [folderId, setFolderId] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [maxScans, setMaxScans] = useState("");
+  const [enablePin, setEnablePin] = useState(false);
   const [pinCode, setPinCode] = useState("");
   const [folders, setFolders] = useState<FolderOption[]>([]);
 
@@ -80,7 +81,7 @@ export function DynamicQrForm({
           folderId: folderId || null,
           expiresAt: expiresAt ? new Date(expiresAt).toISOString() : null,
           maxScans: maxScans ? Number(maxScans) : null,
-          pinCode: pinCode.trim() || null,
+          pinCode: enablePin && pinCode.trim() ? pinCode.trim() : null,
           styleConfig,
         }),
       });
@@ -238,17 +239,37 @@ export function DynamicQrForm({
             />
           </div>
           <div>
-            <label className="block text-[11px] font-medium text-slate-600 mb-1">
-              Mã PIN bảo vệ (4–12 số)
+            <label className="flex items-center gap-1.5 text-[11px] font-medium text-slate-600 mb-1 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={enablePin}
+                onChange={(e) => {
+                  setEnablePin(e.target.checked);
+                  if (!e.target.checked) setPinCode("");
+                }}
+                className="rounded border-slate-300 text-[#0F766E]"
+              />
+              Đặt mã PIN bảo vệ (4–12 số)
             </label>
-            <input
-              type="password"
-              inputMode="numeric"
-              value={pinCode}
-              onChange={(e) => setPinCode(e.target.value)}
-              placeholder="Để trống nếu công khai"
-              className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs"
-            />
+            {enablePin ? (
+              <input
+                type="text"
+                name="qr_pin_optional"
+                autoComplete="off"
+                inputMode="numeric"
+                pattern="\d{4,12}"
+                value={pinCode}
+                onChange={(e) =>
+                  setPinCode(e.target.value.replace(/\D/g, "").slice(0, 12))
+                }
+                placeholder="Nhập 4–12 chữ số..."
+                className="w-full px-2.5 py-1.5 rounded-lg border border-slate-300 text-xs font-mono"
+              />
+            ) : (
+              <div className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-400">
+                Không dùng mã PIN
+              </div>
+            )}
           </div>
         </div>
       </div>
