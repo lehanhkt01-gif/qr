@@ -1,0 +1,118 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserRole {
+  ADMIN
+  EDITOR
+}
+
+enum QrType {
+  STATIC
+  DYNAMIC
+}
+
+enum QrCategory {
+  URL
+  WIFI
+  VCARD
+  TEXT
+  GEO
+}
+
+enum DeviceType {
+  MOBILE
+  DESKTOP
+  TABLET
+}
+
+model User {
+  id           String       @id @default(cuid())
+  username     String       @unique
+  passwordHash String
+  fullName     String
+  role         UserRole     @default(EDITOR)
+  isActive     Boolean      @default(true)
+  createdAt    DateTime     @default(now())
+
+  qrCodes      QrCode[]
+  folders      QrFolder[]
+  logos        SystemLogo[]
+
+  @@index([username])
+}
+
+model QrFolder {
+  id        String   @id @default(cuid())
+  name      String
+  color     String   @default("#0F766E")
+  userId    String
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  qrCodes   QrCode[]
+
+  @@index([userId])
+}
+
+model QrCode {
+  id          String      @id @default(cuid())
+  title       String
+  slug        String      @unique
+  type        QrType      @default(DYNAMIC)
+  category    QrCategory  @default(URL)
+  targetUrl   String      @db.Text
+  styleConfig Json        @db.JsonB
+  isActive    Boolean     @default(true)
+  expiresAt   DateTime?
+  maxScans    Int?
+  pinCodeHash String?
+  scanCount   Int         @default(0)
+  folderId    String?
+  createdById String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  folder      QrFolder?   @relation(fields: [folderId], references: [id], onDelete: SetNull)
+  createdBy   User        @relation(fields: [createdById], references: [id], onDelete: Cascade)
+  scanLogs    QrScanLog[]
+
+  @@index([slug])
+  @@index([createdById])
+  @@index([folderId])
+  @@index([createdAt])
+}
+
+model QrScanLog {
+  id          String     @id @default(cuid())
+  qrCodeId    String
+  scannedAt   DateTime   @default(now())
+  deviceType  DeviceType @default(MOBILE)
+  osName      String     @default("Unknown")
+  browserName String     @default("Unknown")
+  referer     String?    @db.Text
+
+  qrCode      QrCode     @relation(fields: [qrCodeId], references: [id], onDelete: Cascade)
+
+  @@index([qrCodeId])
+  @@index([scannedAt])
+  @@index([qrCodeId, scannedAt])
+}
+
+model SystemLogo {
+  id          String   @id @default(cuid())
+  name        String
+  filePath    String
+  createdById String
+  createdAt   DateTime @default(now())
+
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([createdById])
+}
+

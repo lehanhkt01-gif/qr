@@ -1,0 +1,45 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: easup_qr_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-easup_qr_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-easup_qr_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - internal_net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-easup_qr_user} -d ${POSTGRES_DB:-easup_qr_db}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: easup_qr_web
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3013:3000"
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - qr_logos:/app/public/uploads/logos
+    networks:
+      - internal_net
+
+volumes:
+  postgres_data:
+  qr_logos:
+
+networks:
+  internal_net:
+    driver: bridge

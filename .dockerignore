@@ -1,0 +1,12 @@
+node_modules
+.next
+.git
+.gitignore
+.env
+.env.*
+postgres_data
+npm-debug.log*
+README.md
+DEPLOY.md
+AGENTS.md
+
