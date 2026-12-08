@@ -5,12 +5,24 @@ import { validateSafeHttpUrl } from "@/lib/security";
 
 export const dynamic = "force-dynamic";
 
+function getPublicBaseUrl(req: NextRequest): string {
+  const envUrl = process.env.NEXT_PUBLIC_APP_URL?.trim();
+  if (envUrl) return envUrl.replace(/\/$/, "");
+  const proto = req.headers.get("x-forwarded-proto") || "https";
+  const host =
+    req.headers.get("x-forwarded-host") ||
+    req.headers.get("host") ||
+    "qr.easupso.com";
+  return `${proto}://${host}`;
+}
+
 export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
   const { slug } = await params;
   const normalizedSlug = slug.trim().toLowerCase();
+  const baseUrl = getPublicBaseUrl(req);
 
   const qr = await prisma.qrCode.findUnique({
     where: { slug: normalizedSlug },
@@ -27,37 +39,25 @@ export async function GET(
   });
 
   if (!qr) {
-    return NextResponse.redirect(
-      new URL("/r-status?reason=not_found", req.url),
-      302
-    );
+    return NextResponse.redirect(`${baseUrl}/r-status?reason=not_found`, 302);
   }
 
   if (!qr.isActive) {
-    return NextResponse.redirect(
-      new URL("/r-status?reason=inactive", req.url),
-      302
-    );
+    return NextResponse.redirect(`${baseUrl}/r-status?reason=inactive`, 302);
   }
 
   if (qr.expiresAt && qr.expiresAt.getTime() < Date.now()) {
-    return NextResponse.redirect(
-      new URL("/r-status?reason=expired", req.url),
-      302
-    );
+    return NextResponse.redirect(`${baseUrl}/r-status?reason=expired`, 302);
   }
 
   if (qr.maxScans !== null && qr.scanCount >= qr.maxScans) {
-    return NextResponse.redirect(
-      new URL("/r-status?reason=limit_reached", req.url),
-      302
-    );
+    return NextResponse.redirect(`${baseUrl}/r-status?reason=limit_reached`, 302);
   }
 
   // Nếu có mật khẩu PIN bảo vệ -> chuyển sang trang nhập PIN
   if (qr.pinCodeHash) {
     return NextResponse.redirect(
-      new URL(`/r-pin/${encodeURIComponent(normalizedSlug)}`, req.url),
+      `${baseUrl}/r-pin/${encodeURIComponent(normalizedSlug)}`,
       302
     );
   }
@@ -66,7 +66,7 @@ export async function GET(
   const urlCheck = validateSafeHttpUrl(qr.targetUrl);
   if (!urlCheck.valid || !urlCheck.normalized) {
     return NextResponse.redirect(
-      new URL("/r-status?reason=invalid_target", req.url),
+      `${baseUrl}/r-status?reason=invalid_target`,
       302
     );
   }

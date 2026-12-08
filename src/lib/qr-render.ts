@@ -62,6 +62,23 @@ export function buildQrStylingOptions(
   };
 }
 
+async function resolveEmbeddableLogoUrl(logoUrl: string): Promise<string> {
+  if (!logoUrl || logoUrl.startsWith("data:")) return logoUrl;
+  try {
+    const res = await fetch(logoUrl);
+    if (!res.ok) return logoUrl;
+    const blob = await res.blob();
+    return await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onloadend = () =>
+        resolve(typeof reader.result === "string" ? reader.result : logoUrl);
+      reader.readAsDataURL(blob);
+    });
+  } catch {
+    return logoUrl;
+  }
+}
+
 export async function createQrInstance(
   data: string,
   style: QrStyleConfig,
@@ -69,7 +86,14 @@ export async function createQrInstance(
   renderType: "svg" | "canvas" = "svg"
 ): Promise<QRCodeStylingType> {
   const { default: QRCodeStyling } = await import("qr-code-styling");
-  const opts = buildQrStylingOptions(data, style, size);
+  const embeddedLogo = style.logoUrl
+    ? await resolveEmbeddableLogoUrl(style.logoUrl)
+    : "";
+  const opts = buildQrStylingOptions(
+    data,
+    { ...style, logoUrl: embeddedLogo },
+    size
+  );
   opts.type = renderType;
   return new QRCodeStyling(opts);
 }

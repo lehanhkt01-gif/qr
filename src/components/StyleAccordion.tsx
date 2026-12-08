@@ -93,25 +93,76 @@ export function StyleAccordion({
     onChange(next);
   }
 
+  async function compressRasterLogoUnder200KB(file: File): Promise<File> {
+    const MAX_BYTES = 200 * 1024;
+    if (file.type === "image/png" && file.size <= MAX_BYTES) {
+      return file;
+    }
+
+    const imgUrl = URL.createObjectURL(file);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = imgUrl;
+      });
+
+      const dimensions = [512, 384, 256, 192, 128];
+      for (const maxDim of dimensions) {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) break;
+        ctx.clearRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+
+        const pngBlob = await new Promise<Blob | null>((resolve) =>
+          canvas.toBlob((b) => resolve(b), "image/png")
+        );
+
+        if (pngBlob && (pngBlob.size <= MAX_BYTES || maxDim === 128)) {
+          const baseName = file.name.replace(/\.[^.]+$/, "") || "logo";
+          return new File([pngBlob], `${baseName}.png`, { type: "image/png" });
+        }
+      }
+      return file;
+    } finally {
+      URL.revokeObjectURL(imgUrl);
+    }
+  }
+
   async function handleLogoFileChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
     setUploadError("");
 
-    if (file.size > 500 * 1024) {
-      setUploadError("Dung lượng logo tối đa là 500KB.");
+    const allowedRaster = ["image/png", "image/jpeg", "image/webp"];
+    const isSvg = rawFile.type === "image/svg+xml";
+
+    if (!allowedRaster.includes(rawFile.type) && !isSvg) {
+      setUploadError("Chỉ hỗ trợ định dạng PNG, JPG, WebP hoặc SVG.");
+      e.target.value = "";
       return;
     }
 
-    if (file.type !== "image/png" && file.type !== "image/svg+xml") {
-      setUploadError("Chỉ hỗ trợ định dạng ảnh PNG hoặc SVG.");
+    if (isSvg && rawFile.size > 200 * 1024) {
+      setUploadError("Tệp SVG vượt quá 200KB. Vui lòng dùng ảnh PNG/JPG để hệ thống tự động nén.");
+      e.target.value = "";
       return;
     }
 
-    // Nếu đã đăng nhập -> lưu lên thư viện máy chủ; nếu là khách -> dùng DataURL tạm trên trình duyệt
-    if (isAuthenticated) {
-      setUploading(true);
-      try {
+    setUploading(true);
+    try {
+      const file = isSvg ? rawFile : await compressRasterLogoUnder200KB(rawFile);
+
+      // Nếu đã đăng nhập -> lưu lên thư viện máy chủ; nếu là khách -> dùng DataURL tạm trên trình duyệt
+      if (isAuthenticated) {
         const fd = new FormData();
         fd.append("file", file);
         fd.append("name", file.name.replace(/\.[^.]+$/, ""));
@@ -123,19 +174,19 @@ export function StyleAccordion({
           setLogos((prev) => [data.item, ...prev]);
           update({ logoUrl: data.item.filePath });
         }
-      } catch {
-        setUploadError("Lỗi kết nối khi tải lên logo.");
-      } finally {
-        setUploading(false);
+      } else {
+        const reader = new FileReader();
+        reader.onload = () => {
+          if (typeof reader.result === "string") {
+            update({ logoUrl: reader.result });
+          }
+        };
+        reader.readAsDataURL(file);
       }
-    } else {
-      const reader = new FileReader();
-      reader.onload = () => {
-        if (typeof reader.result === "string") {
-          update({ logoUrl: reader.result });
-        }
-      };
-      reader.readAsDataURL(file);
+    } catch {
+      setUploadError("Lỗi khi xử lý hoặc tải lên logo.");
+    } finally {
+      setUploading(false);
     }
     e.target.value = "";
   }
@@ -409,10 +460,10 @@ export function StyleAccordion({
                 ) : (
                   <Upload className="w-3.5 h-3.5 text-[#0F766E]" />
                 )}
-                Tải lên logo (PNG/SVG ≤ 500KB)
+                Tải lên logo (Tự động nén &lt; 200KB)
                 <input
                   type="file"
-                  accept="image/png,image/svg+xml"
+                  accept="image/png,image/jpeg,image/webp,image/svg+xml"
                   onChange={handleLogoFileChange}
                   className="hidden"
                 />

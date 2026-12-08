@@ -20,15 +20,20 @@ export function QrScannerPanel() {
 
   async function stopCamera() {
     const instance = scannerRef.current as {
+      isScanning?: boolean;
       stop?: () => Promise<void>;
       clear?: () => void;
     } | null;
-    if (instance?.stop) {
-      await instance.stop().catch(() => {});
-      instance.clear?.();
-    }
     scannerRef.current = null;
     setScanning(false);
+    if (instance?.stop) {
+      await instance.stop().catch(() => {});
+      try {
+        instance.clear?.();
+      } catch {
+        // ignore cleanup errors
+      }
+    }
   }
 
   useEffect(() => {
@@ -48,36 +53,82 @@ export function QrScannerPanel() {
 
       await html5Qr.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 220, height: 220 } },
+        {
+          fps: 10,
+          qrbox: (viewfinderWidth, viewfinderHeight) => {
+            const edge = Math.floor(
+              Math.min(viewfinderWidth, viewfinderHeight) * 0.72
+            );
+            const size = Math.max(150, Math.min(280, edge));
+            return { width: size, height: size };
+          },
+        },
         (decoded) => {
           setDecodedText(decoded);
-          stopCamera();
+          void stopCamera();
         },
         () => {}
       );
     } catch {
       setError(
-        "Không thể bật Camera. Vui lòng cấp quyền truy cập Camera hoặc thử tải ảnh QR lên."
+        "Không thể bật Camera (yêu cầu HTTPS và cấp quyền Camera). Bạn có thể tải ảnh QR lên để kiểm tra."
       );
       setScanning(false);
     }
   }
 
+  async function convertSvgToPngFile(svgFile: File): Promise<File> {
+    const url = URL.createObjectURL(svgFile);
+    try {
+      const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = reject;
+        image.src = url;
+      });
+      const size = Math.max(600, img.width || 600, img.height || 600);
+      const canvas = document.createElement("canvas");
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return svgFile;
+      ctx.fillStyle = "#FFFFFF";
+      ctx.fillRect(0, 0, size, size);
+      ctx.drawImage(img, 0, 0, size, size);
+      const blob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), "image/png")
+      );
+      return blob ? new File([blob], "scan.png", { type: "image/png" }) : svgFile;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
   async function handleFileScan(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
     setError("");
     setDecodedText("");
     await stopCamera();
 
     try {
+      const fileToScan =
+        rawFile.type === "image/svg+xml"
+          ? await convertSvgToPngFile(rawFile)
+          : rawFile;
       const { Html5Qrcode } = await import("html5-qrcode");
       const html5Qr = new Html5Qrcode("qr-file-region");
-      const result = await html5Qr.scanFile(file, true);
+      const result = await html5Qr.scanFile(fileToScan, false);
       setDecodedText(result);
-      html5Qr.clear();
+      try {
+        html5Qr.clear();
+      } catch {
+        // ignore cleanup errors
+      }
     } catch {
-      setError("Không nhận diện được mã QR trong ảnh này. Hãy thử ảnh rõ nét hơn.");
+      setError(
+        "Không nhận diện được mã QR trong ảnh này. Hãy thử ảnh rõ nét hơn hoặc có viền trắng xung quanh."
+      );
     }
     e.target.value = "";
   }
@@ -144,7 +195,7 @@ export function QrScannerPanel() {
           scanning ? "min-h-[260px]" : "hidden"
         }`}
       />
-      <div id="qr-file-region" className="hidden" />
+      <div id="qr-file-region" className="sr-only" />
 
       {error && (
         <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-xs text-red-700">
