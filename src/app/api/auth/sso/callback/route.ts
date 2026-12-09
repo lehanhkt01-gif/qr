@@ -89,18 +89,56 @@ export async function GET(req: NextRequest) {
     }
 
     const sub = payload.sub;
-    const email =
-      typeof payload.email === "string" ? payload.email.trim().toLowerCase() : null;
-    const preferredUsername =
-      typeof payload.preferred_username === "string"
-        ? payload.preferred_username
-        : email || sub;
-    const fullName =
-      typeof payload.name === "string" && payload.name.trim().length > 0
-        ? payload.name.trim().slice(0, 80)
-        : sanitizeUsername(preferredUsername);
+    let claims: Record<string, unknown> = { ...payload };
 
-    // Tìm tài khoản theo ssoSubject hoặc email/username
+    // Nếu id_token thiếu name/email, gọi thêm userinfo_endpoint của Keycloak
+    if (
+      (!claims.name || !claims.email) &&
+      metadata.userinfo_endpoint &&
+      tokenData.access_token
+    ) {
+      try {
+        const uiRes = await fetch(metadata.userinfo_endpoint, {
+          headers: { Authorization: `Bearer ${tokenData.access_token}` },
+          cache: "no-store",
+        });
+        if (uiRes.ok) {
+          const uiData = (await uiRes.json()) as Record<string, unknown>;
+          claims = { ...claims, ...uiData };
+        }
+      } catch {
+        // Bỏ qua nếu userinfo_endpoint không khả dụng
+      }
+    }
+
+    const email =
+      typeof claims.email === "string" ? claims.email.trim().toLowerCase() : null;
+    const preferredUsername =
+      typeof claims.preferred_username === "string" &&
+      claims.preferred_username.trim() !== sub
+        ? claims.preferred_username.trim()
+        : email || sub;
+
+    const givenName =
+      typeof claims.given_name === "string" ? claims.given_name.trim() : "";
+    const familyName =
+      typeof claims.family_name === "string" ? claims.family_name.trim() : "";
+    const combinedName = [familyName, givenName].filter(Boolean).join(" ").trim();
+
+    const rawName =
+      typeof claims.name === "string" &&
+      claims.name.trim().length > 0 &&
+      claims.name.trim() !== sub
+        ? claims.name.trim()
+        : combinedName && combinedName !== sub
+          ? combinedName
+          : preferredUsername !== sub
+            ? preferredUsername
+            : email || "Cán bộ Ea Súp Số";
+
+    const fullName = rawName.slice(0, 80);
+
+    // Tìm tài khoản theo ssoSubject hoặc email
     let user = await prisma.user.findFirst({
       where: {
         OR: [
@@ -114,12 +152,20 @@ export async function GET(req: NextRequest) {
       if (!user.isActive) {
         return NextResponse.redirect(`${origin}/login?error=account_locked`, 302);
       }
-      if (!user.ssoSubject || (email && !user.email)) {
+      const shouldUpdateName =
+        fullName !== "Cán bộ Ea Súp Số" &&
+        fullName !== user.fullName &&
+        (user.fullName === sub ||
+          user.fullName === user.username ||
+          /^[0-9a-f-]{16,}$/i.test(user.fullName));
+
+      if (!user.ssoSubject || (email && !user.email) || shouldUpdateName) {
         user = await prisma.user.update({
           where: { id: user.id },
           data: {
             ssoSubject: user.ssoSubject || sub,
             email: user.email || email,
+            ...(shouldUpdateName ? { fullName } : {}),
           },
         });
       }
