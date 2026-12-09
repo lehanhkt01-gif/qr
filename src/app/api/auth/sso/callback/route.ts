@@ -1,0 +1,165 @@
+import crypto from "crypto";
+import { NextRequest, NextResponse } from "next/server";
+import { createRemoteJWKSet, jwtVerify } from "jose";
+import { UserRole } from "@prisma/client";
+import { prisma } from "@/lib/prisma";
+import { setSessionCookie, signSessionToken } from "@/lib/auth";
+import {
+  SSO_TX_COOKIE_NAME,
+  getOidcMetadata,
+  getPublicOrigin,
+  getSsoConfig,
+  verifySsoTxToken,
+} from "@/lib/sso";
+
+export const dynamic = "force-dynamic";
+
+function sanitizeUsername(raw: string): string {
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/@.*/, "")
+    .replace(/[^a-z0-9._-]/g, "_")
+    .slice(0, 32);
+  return cleaned.length >= 3 ? cleaned : `sso_${crypto.randomBytes(4).toString("hex")}`;
+}
+
+export async function GET(req: NextRequest) {
+  const cfg = getSsoConfig();
+  const origin = getPublicOrigin(req);
+
+  if (!cfg.enabled) {
+    return NextResponse.redirect(`${origin}/login?error=sso_not_configured`, 302);
+  }
+
+  const { searchParams } = new URL(req.url);
+  const code = searchParams.get("code");
+  const state = searchParams.get("state");
+  const oauthError = searchParams.get("error");
+
+  if (oauthError || !code || !state) {
+    return NextResponse.redirect(`${origin}/login?error=sso_denied`, 302);
+  }
+
+  const txToken = req.cookies.get(SSO_TX_COOKIE_NAME)?.value;
+  const tx = txToken ? await verifySsoTxToken(txToken) : null;
+
+  if (!tx || tx.state !== state) {
+    return NextResponse.redirect(`${origin}/login?error=sso_state_invalid`, 302);
+  }
+
+  try {
+    const metadata = await getOidcMetadata(cfg.issuerUrl);
+    const redirectUri = `${origin}/api/auth/sso/callback`;
+
+    const tokenRes = await fetch(metadata.token_endpoint, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri,
+        client_id: cfg.clientId,
+        client_secret: cfg.clientSecret,
+        code_verifier: tx.codeVerifier,
+      }),
+    });
+
+    if (!tokenRes.ok) {
+      return NextResponse.redirect(`${origin}/login?error=sso_token_failed`, 302);
+    }
+
+    const tokenData = (await tokenRes.json()) as {
+      id_token?: string;
+      access_token?: string;
+    };
+
+    if (!tokenData.id_token) {
+      return NextResponse.redirect(`${origin}/login?error=sso_missing_id_token`, 302);
+    }
+
+    const jwks = createRemoteJWKSet(new URL(metadata.jwks_uri));
+    const { payload } = await jwtVerify(tokenData.id_token, jwks, {
+      issuer: metadata.issuer,
+      audience: cfg.clientId,
+    });
+
+    if (payload.nonce !== tx.nonce || !payload.sub) {
+      return NextResponse.redirect(`${origin}/login?error=sso_nonce_invalid`, 302);
+    }
+
+    const sub = payload.sub;
+    const email =
+      typeof payload.email === "string" ? payload.email.trim().toLowerCase() : null;
+    const preferredUsername =
+      typeof payload.preferred_username === "string"
+        ? payload.preferred_username
+        : email || sub;
+    const fullName =
+      typeof payload.name === "string" && payload.name.trim().length > 0
+        ? payload.name.trim().slice(0, 80)
+        : sanitizeUsername(preferredUsername);
+
+    // Tìm tài khoản theo ssoSubject hoặc email/username
+    let user = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { ssoSubject: sub },
+          ...(email ? [{ email }] : []),
+        ],
+      },
+    });
+
+    if (user) {
+      if (!user.isActive) {
+        return NextResponse.redirect(`${origin}/login?error=account_locked`, 302);
+      }
+      if (!user.ssoSubject || (email && !user.email)) {
+        user = await prisma.user.update({
+          where: { id: user.id },
+          data: {
+            ssoSubject: user.ssoSubject || sub,
+            email: user.email || email,
+          },
+        });
+      }
+    } else {
+      // Tự động cấp tài khoản EDITOR nếu chưa tồn tại
+      let candidateUsername = sanitizeUsername(preferredUsername);
+      const exists = await prisma.user.findUnique({
+        where: { username: candidateUsername },
+        select: { id: true },
+      });
+      if (exists) {
+        candidateUsername = `${candidateUsername.slice(0, 24)}_${crypto
+          .randomBytes(3)
+          .toString("hex")}`;
+      }
+
+      user = await prisma.user.create({
+        data: {
+          username: candidateUsername,
+          email,
+          ssoSubject: sub,
+          passwordHash: null,
+          fullName,
+          role: UserRole.EDITOR,
+          isActive: true,
+        },
+      });
+    }
+
+    const sessionToken = await signSessionToken({
+      userId: user.id,
+      username: user.username,
+      role: user.role,
+    });
+
+    await setSessionCookie(sessionToken);
+
+    const response = NextResponse.redirect(`${origin}/dashboard`, 302);
+    response.cookies.delete(SSO_TX_COOKIE_NAME);
+    return response;
+  } catch {
+    return NextResponse.redirect(`${origin}/login?error=sso_failed`, 302);
+  }
+}

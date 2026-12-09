@@ -25,7 +25,7 @@ export async function POST(req: NextRequest) {
       where: { username },
     });
 
-    if (!user) {
+    if (!user || !user.passwordHash) {
       return NextResponse.json(
         { error: "Tên đăng nhập hoặc mật khẩu không đúng." },
         { status: 401 }
