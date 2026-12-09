@@ -22,6 +22,8 @@ import {
   UserPlus,
   Shield,
   Download,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { NavbarUser } from "./Navbar";
 import { DEFAULT_QR_STYLE, QrStyleConfig } from "@/lib/qr-types";
@@ -126,6 +128,7 @@ export function DashboardClient({
   const [newUsername, setNewUsername] = useState("");
   const [newFullName, setNewFullName] = useState("");
   const [newPassword, setNewPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
   const [newRole, setNewRole] = useState<"EDITOR" | "ADMIN">("EDITOR");
   const [userError, setUserError] = useState("");
   const [creatingUser, setCreatingUser] = useState(false);
@@ -763,15 +766,29 @@ export function DashboardClient({
               <label className="block text-xs font-medium text-slate-700 mb-1">
                 Mật khẩu (tối thiểu 8 ký tự) *
               </label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
-              />
+              <div className="relative">
+                <input
+                  type={showNewPassword ? "text" : "password"}
+                  required
+                  minLength={8}
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  placeholder="••••••••"
+                  className="w-full pl-3 pr-9 py-2 rounded-lg border border-slate-300 text-sm"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNewPassword((prev) => !prev)}
+                  aria-label={showNewPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-500 hover:text-slate-800"
+                >
+                  {showNewPassword ? (
+                    <EyeOff className="w-4 h-4" />
+                  ) : (
+                    <Eye className="w-4 h-4" />
+                  )}
+                </button>
+              </div>
             </div>
 
             <div>
