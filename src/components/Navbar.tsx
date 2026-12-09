@@ -72,7 +72,11 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
 
               <div className="hidden md:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-slate-100 text-xs font-medium text-slate-700">
                 <User className="w-3.5 h-3.5 text-[#0F766E]" />
-                <span>{user.fullName}</span>
+                <span>
+                  {/^[0-9a-f]{8}-[0-9a-f-]{8,}$/i.test(user.fullName)
+                    ? "Cán bộ Ea Súp Số"
+                    : user.fullName}
+                </span>
                 <span className="px-1.5 py-0.5 rounded bg-white text-[10px] font-semibold text-[#0F766E] border border-slate-200">
                   {user.role}
                 </span>

@@ -1,6 +1,6 @@
 import crypto from "crypto";
 import { NextRequest, NextResponse } from "next/server";
-import { createRemoteJWKSet, jwtVerify } from "jose";
+import { createRemoteJWKSet, decodeJwt, jwtVerify } from "jose";
 import { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { setSessionCookie, signSessionToken } from "@/lib/auth";
@@ -91,9 +91,19 @@ export async function GET(req: NextRequest) {
     const sub = payload.sub;
     let claims: Record<string, unknown> = { ...payload };
 
-    // Nếu id_token thiếu name/email, gọi thêm userinfo_endpoint của Keycloak
+    // Thử đọc thêm claims từ access_token (Keycloak thường đặt name/preferred_username/email trong access_token)
+    if (tokenData.access_token) {
+      try {
+        const atClaims = decodeJwt(tokenData.access_token) as Record<string, unknown>;
+        claims = { ...atClaims, ...claims };
+      } catch {
+        // access_token không phải JWT
+      }
+    }
+
+    // Nếu vẫn thiếu name/email, gọi thêm userinfo_endpoint của Keycloak
     if (
-      (!claims.name || !claims.email) &&
+      (!claims.name || !claims.email || !claims.preferred_username) &&
       metadata.userinfo_endpoint &&
       tokenData.access_token
     ) {
@@ -152,12 +162,16 @@ export async function GET(req: NextRequest) {
       if (!user.isActive) {
         return NextResponse.redirect(`${origin}/login?error=account_locked`, 302);
       }
+      const isCurrentNameUuid =
+        user.fullName === sub ||
+        user.fullName === user.username ||
+        /^[0-9a-f]{8}-[0-9a-f-]{8,}$/i.test(user.fullName);
+
       const shouldUpdateName =
-        fullName !== "Cán bộ Ea Súp Số" &&
         fullName !== user.fullName &&
-        (user.fullName === sub ||
-          user.fullName === user.username ||
-          /^[0-9a-f-]{16,}$/i.test(user.fullName));
+        (isCurrentNameUuid ||
+          (user.fullName === "Cán bộ Ea Súp Số" &&
+            fullName !== "Cán bộ Ea Súp Số"));
 
       if (!user.ssoSubject || (email && !user.email) || shouldUpdateName) {
         user = await prisma.user.update({
