@@ -5,6 +5,7 @@ import { UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { setSessionCookie, signSessionToken } from "@/lib/auth";
 import {
+  SSO_ID_TOKEN_COOKIE_NAME,
   SSO_TX_COOKIE_NAME,
   getOidcMetadata,
   getPublicOrigin,
@@ -158,8 +159,17 @@ export async function GET(req: NextRequest) {
 
     const response = NextResponse.redirect(`${origin}/dashboard`, 302);
     response.cookies.delete(SSO_TX_COOKIE_NAME);
+    const isHttps = origin.startsWith("https://");
+    response.cookies.set(SSO_ID_TOKEN_COOKIE_NAME, tokenData.id_token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production" && isHttps,
+      path: "/",
+      maxAge: 60 * 60 * 24 * 7,
+    });
     return response;
   } catch {
     return NextResponse.redirect(`${origin}/login?error=sso_failed`, 302);
   }
 }
+

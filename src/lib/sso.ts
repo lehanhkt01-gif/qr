@@ -3,6 +3,7 @@ import { SignJWT, jwtVerify } from "jose";
 import { NextRequest } from "next/server";
 
 export const SSO_TX_COOKIE_NAME = "easup_sso_tx";
+export const SSO_ID_TOKEN_COOKIE_NAME = "easup_sso_id_token";
 
 export interface SsoConfig {
   enabled: boolean;
@@ -18,6 +19,7 @@ export interface OidcMetadata {
   authorization_endpoint: string;
   token_endpoint: string;
   userinfo_endpoint?: string;
+  end_session_endpoint?: string;
   jwks_uri: string;
 }
 
@@ -146,3 +148,4 @@ export async function verifySsoTxToken(
     return null;
   }
 }
+

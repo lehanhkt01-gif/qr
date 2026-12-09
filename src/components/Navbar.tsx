@@ -16,7 +16,12 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
   const router = useRouter();
 
   async function handleLogout() {
-    await fetch("/api/auth/logout", { method: "POST" });
+    const res = await fetch("/api/auth/logout", { method: "POST" });
+    const data = await res.json().catch(() => ({}));
+    if (data?.logoutUrl) {
+      window.location.href = data.logoutUrl;
+      return;
+    }
     router.push("/");
     router.refresh();
   }
