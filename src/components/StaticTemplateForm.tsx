@@ -261,7 +261,7 @@ export function StaticTemplateForm({
               onChange={(e) =>
                 setVcard({ ...vcard, organization: e.target.value })
               }
-              placeholder="UBND huyện Ea Súp"
+              placeholder="UBND xã Ea Súp"
               className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
             />
           </div>
@@ -297,7 +297,7 @@ export function StaticTemplateForm({
               type="text"
               value={vcard.address}
               onChange={(e) => setVcard({ ...vcard, address: e.target.value })}
-              placeholder="Thị trấn Ea Súp, Đắk Lắk"
+              placeholder="Xã Ea Súp, tỉnh Đắk Lắk"
               className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"
             />
           </div>
