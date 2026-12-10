@@ -63,19 +63,24 @@ export function buildQrStylingOptions(
 }
 
 async function resolveEmbeddableLogoUrl(logoUrl: string): Promise<string> {
-  if (!logoUrl || logoUrl.startsWith("data:")) return logoUrl;
+  if (!logoUrl) return "";
+  if (logoUrl.startsWith("data:")) return logoUrl;
   try {
-    const res = await fetch(logoUrl);
-    if (!res.ok) return logoUrl;
+    const res = await fetch(logoUrl, { cache: "no-store" });
+    if (!res.ok) return "";
     const blob = await res.blob();
+    if (!blob.size || (blob.type && !blob.type.startsWith("image/"))) {
+      return "";
+    }
     return await new Promise<string>((resolve) => {
       const reader = new FileReader();
       reader.onloadend = () =>
-        resolve(typeof reader.result === "string" ? reader.result : logoUrl);
+        resolve(typeof reader.result === "string" ? reader.result : "");
+      reader.onerror = () => resolve("");
       reader.readAsDataURL(blob);
     });
   } catch {
-    return logoUrl;
+    return "";
   }
 }
 

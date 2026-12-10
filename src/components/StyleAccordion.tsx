@@ -446,6 +446,9 @@ export function StyleAccordion({
                   <img
                     src={logo.filePath}
                     alt={logo.name}
+                    onError={(e) => {
+                      (e.currentTarget as HTMLImageElement).style.opacity = "0.25";
+                    }}
                     className="w-8 h-8 object-contain"
                   />
                   <span className="truncate w-full text-center">{logo.name}</span>
