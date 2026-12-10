@@ -1,21 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { QrCode, LogIn, Loader2, ArrowLeft, ShieldCheck, Eye, EyeOff } from "lucide-react";
-
-const SSO_ERROR_MESSAGES: Record<string, string> = {
-  sso_not_configured: "Đăng nhập SSO chưa được cấu hình trên máy chủ.",
-  sso_discovery_failed: "Không thể kết nối đến máy chủ xác thực SSO.",
-  sso_denied: "Bạn đã hủy hoặc từ chối cấp quyền đăng nhập SSO.",
-  sso_state_invalid: "Phiên đăng nhập SSO hết hạn. Vui lòng thử lại.",
-  sso_token_failed: "Không thể xác thực mã đăng nhập với máy chủ SSO.",
-  sso_missing_id_token: "Máy chủ SSO không trả về thông tin định danh (id_token).",
-  sso_nonce_invalid: "Xác thực bảo mật SSO không hợp lệ.",
-  account_locked: "Tài khoản của bạn đã bị khóa. Vui lòng liên hệ Quản trị viên.",
-  sso_failed: "Đăng nhập SSO thất bại. Vui lòng thử lại.",
-};
+import { QrCode, LogIn, Loader2, ArrowLeft, Eye, EyeOff, UserPlus } from "lucide-react";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -24,29 +12,6 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [ssoStatus, setSsoStatus] = useState<{
-    enabled: boolean;
-    providerName: string;
-  }>({ enabled: false, providerName: "Ea Súp Số SSO" });
-
-  useEffect(() => {
-    const errCode = new URLSearchParams(window.location.search).get("error");
-    if (errCode && SSO_ERROR_MESSAGES[errCode]) {
-      setError(SSO_ERROR_MESSAGES[errCode]);
-    }
-
-    fetch("/api/auth/sso/status")
-      .then((r) => r.json())
-      .then((d) => {
-        if (typeof d.enabled === "boolean") {
-          setSsoStatus({
-            enabled: d.enabled,
-            providerName: d.providerName || "Ea Súp Số SSO",
-          });
-        }
-      })
-      .catch(() => {});
-  }, []);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -98,33 +63,13 @@ export default function LoginPage() {
         </div>
 
         <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-6 sm:p-8 space-y-5">
-          {ssoStatus.enabled && (
-            <>
-              <a
-                href="/api/auth/sso/login"
-                className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#0F766E] text-white text-sm font-semibold hover:bg-[#0D9488] active:bg-[#065F46] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 transition-colors"
-              >
-                <ShieldCheck className="w-4 h-4" />
-                Đăng nhập qua {ssoStatus.providerName}
-              </a>
-
-              <div className="relative flex items-center">
-                <div className="flex-grow border-t border-slate-200" />
-                <span className="px-3 text-xs text-slate-400 bg-white">
-                  Hoặc tài khoản nội bộ
-                </span>
-                <div className="flex-grow border-t border-slate-200" />
-              </div>
-            </>
-          )}
-
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
               <label
                 htmlFor="username"
                 className="block text-sm font-medium text-slate-700 mb-1.5"
               >
-                Tên đăng nhập
+                Tên đăng nhập hoặc Email
               </label>
               <input
                 id="username"
@@ -134,7 +79,7 @@ export default function LoginPage() {
                 required
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="Nhập tên đăng nhập..."
+                placeholder="Nhập tên đăng nhập hoặc email..."
                 className="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 bg-white text-sm text-slate-900 placeholder:text-slate-400 hover:border-slate-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] transition-colors"
               />
             </div>
@@ -186,11 +131,7 @@ export default function LoginPage() {
             <button
               type="submit"
               disabled={loading}
-              className={`w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg text-sm font-semibold disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 transition-colors ${
-                ssoStatus.enabled
-                  ? "border border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                  : "bg-[#0F766E] text-white hover:bg-[#0D9488] active:bg-[#065F46]"
-              }`}
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg bg-[#0F766E] text-white text-sm font-semibold hover:bg-[#0D9488] active:bg-[#065F46] disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 transition-colors"
             >
               {loading ? (
                 <>
@@ -205,6 +146,17 @@ export default function LoginPage() {
               )}
             </button>
           </form>
+
+          <div className="pt-4 border-t border-slate-200 text-center space-y-2.5">
+            <p className="text-xs text-slate-500">Chưa có tài khoản cán bộ?</p>
+            <Link
+              href="/register"
+              className="w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-slate-300 bg-white text-slate-800 text-sm font-semibold hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] transition-colors"
+            >
+              <UserPlus className="w-4 h-4 text-[#0F766E]" />
+              Đăng ký bằng tài khoản Email
+            </Link>
+          </div>
         </div>
       </div>
     </main>

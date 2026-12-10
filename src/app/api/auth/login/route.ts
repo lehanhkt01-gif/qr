@@ -5,7 +5,7 @@ import { prisma } from "@/lib/prisma";
 import { setSessionCookie, signSessionToken } from "@/lib/auth";
 
 const loginSchema = z.object({
-  username: z.string().trim().min(1, "Vui lòng nhập tên đăng nhập").max(64),
+  username: z.string().trim().min(1, "Vui lòng nhập tên đăng nhập hoặc email").max(120),
   password: z.string().min(1, "Vui lòng nhập mật khẩu").max(128),
 });
 
@@ -20,14 +20,21 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const { username, password } = parsed.data;
-    const user = await prisma.user.findUnique({
-      where: { username },
+    const identifier = parsed.data.username;
+    const normalizedEmail = identifier.toLowerCase();
+
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [
+          { username: identifier },
+          { email: normalizedEmail },
+        ],
+      },
     });
 
     if (!user || !user.passwordHash) {
       return NextResponse.json(
-        { error: "Tên đăng nhập hoặc mật khẩu không đúng." },
+        { error: "Tên đăng nhập/email hoặc mật khẩu không đúng." },
         { status: 401 }
       );
     }
@@ -39,10 +46,10 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const passwordMatch = await bcrypt.compare(password, user.passwordHash);
+    const passwordMatch = await bcrypt.compare(parsed.data.password, user.passwordHash);
     if (!passwordMatch) {
       return NextResponse.json(
-        { error: "Tên đăng nhập hoặc mật khẩu không đúng." },
+        { error: "Tên đăng nhập/email hoặc mật khẩu không đúng." },
         { status: 401 }
       );
     }
@@ -70,4 +77,3 @@ export async function POST(req: NextRequest) {
     );
   }
 }
-

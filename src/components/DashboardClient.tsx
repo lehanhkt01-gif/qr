@@ -373,6 +373,31 @@ export function DashboardClient({
     }
   }
 
+  async function handleChangeUserRole(u: UserItem, nextRole: "ADMIN" | "EDITOR") {
+    const res = await fetch(`/api/users/${u.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ role: nextRole }),
+    });
+    if (res.ok) {
+      setUsersList((prev) =>
+        prev.map((item) =>
+          item.id === u.id ? { ...item, role: nextRole } : item
+        )
+      );
+    }
+  }
+
+  async function handleDeleteUser(u: UserItem) {
+    if (!confirm(`Xóa tài khoản "${u.fullName}" (@${u.username})? Toàn bộ QR do tài khoản này tạo cũng sẽ bị xóa.`)) {
+      return;
+    }
+    const res = await fetch(`/api/users/${u.id}`, { method: "DELETE" });
+    if (res.ok) {
+      setUsersList((prev) => prev.filter((item) => item.id !== u.id));
+    }
+  }
+
   const maxDailyCount = analyticsData
     ? Math.max(1, ...analyticsData.daily.map((d) => d.count))
     : 1;
@@ -846,17 +871,43 @@ export function DashboardClient({
                   </div>
 
                   {u.id !== user.id && (
-                    <button
-                      type="button"
-                      onClick={() => handleToggleUserActive(u)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
-                        u.isActive
-                          ? "border-slate-300 text-slate-700 hover:bg-red-50 hover:text-red-700"
-                          : "border-teal-200 bg-teal-50 text-[#0F766E]"
-                      }`}
-                    >
-                      {u.isActive ? "Khóa tài khoản" : "Mở khóa"}
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <select
+                        value={u.role}
+                        onChange={(e) =>
+                          handleChangeUserRole(
+                            u,
+                            e.target.value as "ADMIN" | "EDITOR"
+                          )
+                        }
+                        aria-label={`Phân quyền cho ${u.fullName}`}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs font-semibold text-slate-700"
+                      >
+                        <option value="EDITOR">EDITOR</option>
+                        <option value="ADMIN">ADMIN (Toàn quyền)</option>
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={() => handleToggleUserActive(u)}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold border ${
+                          u.isActive
+                            ? "border-slate-300 text-slate-700 hover:bg-amber-50 hover:text-amber-800"
+                            : "border-teal-200 bg-teal-50 text-[#0F766E]"
+                        }`}
+                      >
+                        {u.isActive ? "Khóa" : "Mở khóa"}
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteUser(u)}
+                        title="Xóa tài khoản"
+                        className="p-1.5 rounded-lg border border-slate-200 text-red-600 hover:bg-red-50"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   )}
                 </div>
               ))}

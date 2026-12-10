@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { QrCode, LayoutDashboard, LogIn, LogOut, User } from "lucide-react";
+import { QrCode, LayoutDashboard, LogIn, LogOut, User, UserPlus } from "lucide-react";
 
 export interface NavbarUser {
   id: string;
@@ -16,12 +16,7 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
   const router = useRouter();
 
   async function handleLogout() {
-    const res = await fetch("/api/auth/logout", { method: "POST" });
-    const data = await res.json().catch(() => ({}));
-    if (data?.logoutUrl) {
-      window.location.href = data.logoutUrl;
-      return;
-    }
+    await fetch("/api/auth/logout", { method: "POST" });
     router.push("/");
     router.refresh();
   }
@@ -93,13 +88,22 @@ export function Navbar({ user }: { user: NavbarUser | null }) {
               </button>
             </>
           ) : (
-            <Link
-              href="/login"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F766E] text-white text-sm font-semibold hover:bg-[#0D9488] active:bg-[#065F46] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 transition-colors"
-            >
-              <LogIn className="w-4 h-4" />
-              <span>Đăng nhập</span>
-            </Link>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/register"
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-300 bg-white text-slate-700 text-sm font-semibold hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] transition-colors"
+              >
+                <UserPlus className="w-4 h-4 text-[#0F766E]" />
+                <span>Đăng ký</span>
+              </Link>
+              <Link
+                href="/login"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F766E] text-white text-sm font-semibold hover:bg-[#0D9488] active:bg-[#065F46] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#0F766E] focus-visible:ring-offset-2 transition-colors"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Đăng nhập</span>
+              </Link>
+            </div>
           )}
         </nav>
       </div>

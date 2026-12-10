@@ -9,6 +9,7 @@ const updateUserSchema = z.object({
   isActive: z.boolean().optional(),
   password: z.string().min(8).max(128).optional(),
   fullName: z.string().trim().min(2).max(80).optional(),
+  role: z.enum(["ADMIN", "EDITOR"]).optional(),
 });
 
 export async function PATCH(
@@ -24,15 +25,6 @@ export async function PATCH(
   }
 
   const { id } = await params;
-  if (id === user.id) {
-    const bodyCheck = await req.clone().json().catch(() => ({}));
-    if (bodyCheck.isActive === false) {
-      return NextResponse.json(
-        { error: "Không thể tự khóa tài khoản đang đăng nhập." },
-        { status: 400 }
-      );
-    }
-  }
 
   try {
     const body = await req.json();
@@ -44,14 +36,31 @@ export async function PATCH(
       );
     }
 
+    if (id === user.id) {
+      if (parsed.data.isActive === false) {
+        return NextResponse.json(
+          { error: "Không thể tự khóa tài khoản đang đăng nhập." },
+          { status: 400 }
+        );
+      }
+      if (parsed.data.role === "EDITOR") {
+        return NextResponse.json(
+          { error: "Không thể tự hạ quyền tài khoản Admin đang đăng nhập." },
+          { status: 400 }
+        );
+      }
+    }
+
     const updateData: {
       isActive?: boolean;
       passwordHash?: string;
       fullName?: string;
+      role?: UserRole;
     } = {};
 
     if (parsed.data.isActive !== undefined) updateData.isActive = parsed.data.isActive;
     if (parsed.data.fullName !== undefined) updateData.fullName = parsed.data.fullName;
+    if (parsed.data.role !== undefined) updateData.role = parsed.data.role as UserRole;
     if (parsed.data.password) {
       updateData.passwordHash = await bcrypt.hash(parsed.data.password, 12);
     }
@@ -78,3 +87,33 @@ export async function PATCH(
   }
 }
 
+export async function DELETE(
+  _req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  const user = await getSessionUser();
+  if (!user) {
+    return NextResponse.json({ error: "Chưa đăng nhập." }, { status: 401 });
+  }
+  if (user.role !== UserRole.ADMIN) {
+    return NextResponse.json({ error: "Chỉ Admin mới có quyền xóa tài khoản." }, { status: 403 });
+  }
+
+  const { id } = await params;
+  if (id === user.id) {
+    return NextResponse.json(
+      { error: "Không thể tự xóa tài khoản Admin đang đăng nhập." },
+      { status: 400 }
+    );
+  }
+
+  try {
+    await prisma.user.delete({ where: { id } });
+    return NextResponse.json({ success: true });
+  } catch {
+    return NextResponse.json(
+      { error: "Không thể xóa tài khoản." },
+      { status: 500 }
+    );
+  }
+}

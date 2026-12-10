@@ -9,9 +9,9 @@ const createUserSchema = z.object({
   username: z
     .string()
     .trim()
-    .min(3, "Tên đăng nhập tối thiểu 3 ký tự")
-    .max(40)
-    .regex(/^[a-zA-Z0-9._-]+$/, "Tên đăng nhập chỉ gồm chữ, số, ., _, -"),
+    .min(3, "Tên đăng nhập hoặc email tối thiểu 3 ký tự")
+    .max(120)
+    .regex(/^[a-zA-Z0-9._@-]+$/, "Tên đăng nhập chỉ gồm chữ, số, ., _, -, @"),
   fullName: z.string().trim().min(2, "Họ tên tối thiểu 2 ký tự").max(80),
   password: z.string().min(8, "Mật khẩu tối thiểu 8 ký tự").max(128),
   role: z.enum(["ADMIN", "EDITOR"]).default("EDITOR"),
@@ -72,10 +72,14 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const isEmail = parsed.data.username.includes("@");
+    const normalizedEmail = isEmail ? parsed.data.username.toLowerCase() : null;
+
     const passwordHash = await bcrypt.hash(parsed.data.password, 12);
     const created = await prisma.user.create({
       data: {
-        username: parsed.data.username,
+        username: isEmail ? normalizedEmail! : parsed.data.username,
+        email: normalizedEmail,
         fullName: parsed.data.fullName,
         passwordHash,
         role: parsed.data.role as UserRole,
