@@ -7,7 +7,6 @@ import {
   Check,
   FileText,
   Maximize2,
-  ShieldCheck,
   Loader2,
 } from "lucide-react";
 import { QrStyleConfig } from "@/lib/qr-types";
@@ -46,7 +45,6 @@ export function QrPreviewPanel({
   );
   const [copied, setCopied] = useState(false);
 
-  const hasLogo = Boolean(style.logoUrl && style.logoUrl.trim().length > 0);
   const effectiveData =
     payload && payload.trim().length > 0 ? payload : "https://qr.easupso.com";
 
@@ -194,13 +192,6 @@ export function QrPreviewPanel({
           <p className="mt-3 text-xs text-slate-500 text-center">
             Đang hiển thị mã mẫu. Nhập nội dung ở cột trái để cập nhật tức thì.
           </p>
-        )}
-
-        {hasLogo && (
-          <div className="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-teal-50 border border-teal-200 text-[11px] font-medium text-[#0F766E]">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Đã bật Logo — Tự động khóa sửa lỗi mức H (30%)
-          </div>
         )}
       </div>
 

@@ -8,7 +8,6 @@ import {
   Image as ImageIcon,
   Frame,
   Upload,
-  ShieldCheck,
   X,
   Loader2,
 } from "lucide-react";
@@ -16,7 +15,6 @@ import {
   CornerDotType,
   CornerSquareType,
   DotsType,
-  ErrorCorrectionLevel,
   QrStyleConfig,
 } from "@/lib/qr-types";
 
@@ -407,7 +405,7 @@ export function StyleAccordion({
         >
           <span className="flex items-center gap-2.5 text-sm font-semibold text-slate-800">
             <ImageIcon className="w-4 h-4 text-[#0F766E]" />
-            Logo cơ quan & Chống lỗi
+            Logo cơ quan
           </span>
           <ChevronDown
             className={`w-4 h-4 text-slate-500 transition-transform ${
@@ -463,7 +461,7 @@ export function StyleAccordion({
                 ) : (
                   <Upload className="w-3.5 h-3.5 text-[#0F766E]" />
                 )}
-                Tải lên logo (Tự động nén &lt; 200KB)
+                Tải lên logo
                 <input
                   type="file"
                   accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -471,31 +469,6 @@ export function StyleAccordion({
                   className="hidden"
                 />
               </label>
-
-              <div className="flex items-center gap-2 text-xs text-slate-600">
-                <span>Mức sửa lỗi:</span>
-                {hasLogo ? (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-teal-50 text-[#0F766E] font-semibold">
-                    <ShieldCheck className="w-3.5 h-3.5" />H (30% - Tự động khóa)
-                  </span>
-                ) : (
-                  <select
-                    value={style.errorCorrectionLevel}
-                    onChange={(e) =>
-                      update({
-                        errorCorrectionLevel: e.target
-                          .value as ErrorCorrectionLevel,
-                      })
-                    }
-                    className="px-2 py-1 rounded border border-slate-300 text-xs bg-white"
-                  >
-                    <option value="L">L (7%)</option>
-                    <option value="M">M (15%)</option>
-                    <option value="Q">Q (25%)</option>
-                    <option value="H">H (30%)</option>
-                  </select>
-                )}
-              </div>
             </div>
 
             {uploadError && (
@@ -514,7 +487,7 @@ export function StyleAccordion({
         >
           <span className="flex items-center gap-2.5 text-sm font-semibold text-slate-800">
             <Frame className="w-4 h-4 text-[#0F766E]" />
-            Khung viền & Nhãn kêu gọi (CTA)
+            Khung viền & Nhãn
           </span>
           <ChevronDown
             className={`w-4 h-4 text-slate-500 transition-transform ${
@@ -539,7 +512,7 @@ export function StyleAccordion({
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="sm:col-span-2">
                   <label className="block text-xs font-medium text-slate-600 mb-1">
-                    Nội dung nhãn (CTA)
+                    Nội dung nhãn
                   </label>
                   <input
                     type="text"
