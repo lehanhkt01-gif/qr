@@ -12,7 +12,7 @@
 
 ## Bước 2: Chuẩn bị mã nguồn & Biến môi trường trên VPS
 ```bash
-cd /opt/easup-qr-studio
+cd /var/www/qr
 cp .env.example .env
 # Sinh AUTH_SECRET ngẫu nhiên 32 bytes:
 openssl rand -base64 32
