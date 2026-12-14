@@ -24,10 +24,12 @@ import {
   Download,
   Eye,
   EyeOff,
+  Activity,
 } from "lucide-react";
 import { NavbarUser } from "./Navbar";
 import { DEFAULT_QR_STYLE, QrStyleConfig } from "@/lib/qr-types";
 import { renderHighResPngBlob, triggerBlobDownload } from "@/lib/qr-render";
+import { AdminQrStatsPanel } from "./AdminQrStatsPanel";
 
 interface FolderItem {
   id: string;
@@ -50,6 +52,7 @@ interface QrItem {
   folder: { id: string; name: string; color: string } | null;
   styleConfig: QrStyleConfig;
   createdAt: string;
+  createdBy?: { id: string; fullName: string; username: string };
 }
 
 interface AnalyticsData {
@@ -85,7 +88,9 @@ export function DashboardClient({
   user: NavbarUser;
   appUrl: string;
 }) {
-  const [activeTab, setActiveTab] = useState<"qr" | "logos" | "users">("qr");
+  const [activeTab, setActiveTab] = useState<"qr" | "stats" | "logos" | "users">(
+    "qr"
+  );
 
   // QR list state
   const [qrList, setQrList] = useState<QrItem[]>([]);
@@ -438,6 +443,21 @@ export function DashboardClient({
           Danh sách QR Động ({qrList.length})
         </button>
 
+        {user.role === "ADMIN" && (
+          <button
+            type="button"
+            onClick={() => setActiveTab("stats")}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-colors ${
+              activeTab === "stats"
+                ? "bg-[#0F766E] text-white"
+                : "bg-white border border-slate-200 text-slate-700 hover:bg-slate-50"
+            }`}
+          >
+            <Activity className="w-4 h-4" />
+            Thống kê & Nhật ký tạo QR
+          </button>
+        )}
+
         <button
           type="button"
           onClick={() => setActiveTab("logos")}
@@ -608,6 +628,11 @@ export function DashboardClient({
                         <ExternalLink className="w-3 h-3 shrink-0" />
                         <span className="truncate">{qr.targetUrl}</span>
                       </p>
+                      {user.role === "ADMIN" && qr.createdBy && (
+                        <p className="text-[11px] text-slate-400">
+                          Tạo bởi: <span className="font-medium text-slate-600">{qr.createdBy.fullName}</span> (@{qr.createdBy.username})
+                        </p>
+                      )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 shrink-0">
@@ -677,6 +702,9 @@ export function DashboardClient({
           )}
         </div>
       )}
+
+      {/* TAB THỐNG KÊ & NHẬT KÝ TẠO QR (CHỈ ADMIN) */}
+      {activeTab === "stats" && user.role === "ADMIN" && <AdminQrStatsPanel />}
 
       {/* TAB 2: THƯ VIỆN LOGO & BẢO TRÌ */}
       {activeTab === "logos" && (

@@ -34,4 +34,8 @@
 - **Logo khi xuất PNG 2048px**: Các logo mặc định nằm ở `public/logos/*.svg` và logo tải lên nằm ở `public/uploads/logos/*` (same-origin) để tránh lỗi CORS khi vẽ lên `<canvas>`.
 - **Volume Docker**: Volume `qr_logos` được mount vào `/app/public/uploads/logos` để bảo toàn logo tải lên khi rebuild container.
 - **Database Migration**: Khi triển khai mới trên VPS, chạy `docker compose exec web npx prisma db push` và `docker compose exec web npx prisma db seed` sau khi container `db` healthy.
+- **Kiểm tra trên Windows (tránh treo phiên)**:
+  - Chỉ quét thư mục `src/` (`Get-ChildItem -Path src -Recurse`), không quét toàn bộ thư mục gốc vì dính `node_modules/` và `.next/`.
+  - Không chạy `npm run lint` (`next lint` ở Next 15.5 mở prompt tương tác gây treo stdin).
+  - Dùng `npx tsc --noEmit` để kiểm tra lỗi TypeScript nhanh; `output: "standalone"` tối ưu cho Docker Linux và có thể treo ở bước copy `.next/standalone` trên Windows NTFS.
 

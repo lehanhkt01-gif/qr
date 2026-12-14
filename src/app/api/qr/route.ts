@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
-import { Prisma, QrCategory, QrType, UserRole } from "@prisma/client";
+import { Prisma, QrCategory, QrGenerationSource, QrType, UserRole } from "@prisma/client";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser } from "@/lib/auth";
 import {
@@ -187,6 +187,28 @@ export async function POST(req: NextRequest) {
         folder: { select: { id: true, name: true, color: true } },
       },
     });
+
+    const forwarded = req.headers.get("x-forwarded-for");
+    const ipAddress =
+      (forwarded ? forwarded.split(",")[0]?.trim() : null) ||
+      req.headers.get("x-real-ip")?.trim() ||
+      null;
+
+    await prisma.qrGenerationLog
+      .create({
+        data: {
+          source: QrGenerationSource.DYNAMIC,
+          category: data.category,
+          title: created.title,
+          payload: urlCheck.normalized,
+          format: "dynamic",
+          userId: user.id,
+          qrCodeId: created.id,
+          ipAddress: ipAddress ? ipAddress.slice(0, 64) : null,
+          userAgent: req.headers.get("user-agent")?.slice(0, 500) ?? null,
+        },
+      })
+      .catch(() => {});
 
     const { pinCodeHash: _hidden, ...safeCreated } = created;
     return NextResponse.json(

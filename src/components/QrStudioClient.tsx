@@ -34,16 +34,21 @@ export function QrStudioClient({
 }: QrStudioClientProps) {
   const [mode, setMode] = useState<StudioMode>("static");
   const [staticPayload, setStaticPayload] = useState("https://easupso.com");
+  const [staticCategory, setStaticCategory] = useState("URL");
   const [titleHint, setTitleHint] = useState("qr-link");
   const [dynamicShortUrl, setDynamicShortUrl] = useState("");
   const [dynamicTitle, setDynamicTitle] = useState("");
   const [styleConfig, setStyleConfig] =
     useState<QrStyleConfig>(DEFAULT_QR_STYLE);
 
-  const handleStaticChange = useCallback((payload: string, hint: string) => {
-    setStaticPayload(payload);
-    setTitleHint(hint);
-  }, []);
+  const handleStaticChange = useCallback(
+    (payload: string, hint: string, category?: string) => {
+      setStaticPayload(payload);
+      setTitleHint(hint);
+      if (category) setStaticCategory(category);
+    },
+    []
+  );
 
   const handleDynamicCreated = useCallback(
     (shortUrl: string, title: string) => {
@@ -153,6 +158,8 @@ export function QrStudioClient({
             title={previewTitle}
             shortUrl={mode === "dynamic" ? dynamicShortUrl : undefined}
             isEmpty={isEmpty}
+            logOnDownload={mode === "static"}
+            category={staticCategory}
           />
         </div>
       </div>

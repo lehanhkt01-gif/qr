@@ -23,6 +23,8 @@ interface QrPreviewPanelProps {
   title?: string;
   shortUrl?: string;
   isEmpty?: boolean;
+  logOnDownload?: boolean;
+  category?: string;
 }
 
 const PREVIEW_SIZES = [
@@ -37,6 +39,8 @@ export function QrPreviewPanel({
   title = "ea-sup-qr",
   shortUrl,
   isEmpty = false,
+  logOnDownload = false,
+  category = "URL",
 }: QrPreviewPanelProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [previewSize, setPreviewSize] = useState(260);
@@ -70,11 +74,28 @@ export function QrPreviewPanel({
       .replace(/[^a-z0-9-_]+/gi, "-")
       .replace(/^-+|-+$/g, "") || "ea-sup-qr";
 
+  function recordGeneration(format: "png" | "svg" | "pdf") {
+    if (!logOnDownload || isEmpty) return;
+    fetch("/api/qr/generation-logs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        source: "STATIC",
+        category,
+        title,
+        payload: effectiveData,
+        format,
+      }),
+    }).catch(() => {});
+  }
+
   async function handleDownloadPng() {
     setDownloading("png");
     try {
       const blob = await renderHighResPngBlob(effectiveData, style, 2048);
       triggerBlobDownload(blob, `${safeSlugName}-2048px.png`);
+      recordGeneration("png");
     } finally {
       setDownloading(null);
     }
@@ -85,6 +106,7 @@ export function QrPreviewPanel({
     try {
       const blob = await renderSvgBlob(effectiveData, style, 1024);
       triggerBlobDownload(blob, `${safeSlugName}.svg`);
+      recordGeneration("svg");
     } finally {
       setDownloading(null);
     }
@@ -123,6 +145,7 @@ export function QrPreviewPanel({
       });
 
       doc.save(`${safeSlugName}-nhan-in.pdf`);
+      recordGeneration("pdf");
     } finally {
       setDownloading(null);
     }

@@ -31,6 +31,12 @@ enum DeviceType {
   TABLET
 }
 
+enum QrGenerationSource {
+  STATIC
+  DYNAMIC
+  BATCH
+}
+
 model User {
   id           String       @id @default(cuid())
   username     String       @unique
@@ -42,9 +48,10 @@ model User {
   isActive     Boolean      @default(true)
   createdAt    DateTime     @default(now())
 
-  qrCodes      QrCode[]
-  folders      QrFolder[]
-  logos        SystemLogo[]
+  qrCodes        QrCode[]
+  folders        QrFolder[]
+  logos          SystemLogo[]
+  generationLogs QrGenerationLog[]
 
   @@index([username])
 }
@@ -116,5 +123,25 @@ model SystemLogo {
   createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Cascade)
 
   @@index([createdById])
+}
+
+model QrGenerationLog {
+  id        String             @id @default(cuid())
+  source    QrGenerationSource @default(STATIC)
+  category  String             @default("URL")
+  title     String?
+  payload   String             @db.Text
+  format    String             @default("png")
+  userId    String?
+  qrCodeId  String?
+  ipAddress String?
+  userAgent String?            @db.Text
+  createdAt DateTime           @default(now())
+
+  user      User?              @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([userId])
+  @@index([source])
 }
 

@@ -129,6 +129,25 @@ export function BatchGenerator({
     return resolved;
   }
 
+  function recordBatchLogs(batchItems: BatchItem[], format: "zip" | "pdf") {
+    if (createAsDynamic && isAuthenticated) return;
+    if (batchItems.length === 0) return;
+    fetch("/api/qr/generation-logs", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      keepalive: true,
+      body: JSON.stringify({
+        items: batchItems.map((it) => ({
+          source: "BATCH",
+          category: "BATCH",
+          title: it.label,
+          payload: it.target,
+          format,
+        })),
+      }),
+    }).catch(() => {});
+  }
+
   async function handleExportZip() {
     if (items.length === 0) return;
     if (items.length > 100) {
@@ -171,6 +190,7 @@ export function BatchGenerator({
       setProgress("Đang nén tệp ZIP...");
       const zipBlob = await zip.generateAsync({ type: "blob" });
       triggerBlobDownload(zipBlob, `easup-qr-hang-loat-${exportFormat}.zip`);
+      recordBatchLogs(finalItems, "zip");
       setProgress(`Đã xuất thành công ${finalItems.length} mã QR.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Lỗi khi xuất tệp ZIP.");
@@ -246,6 +266,7 @@ export function BatchGenerator({
       }
 
       doc.save("easup-qr-in-nhan-a4.pdf");
+      recordBatchLogs(finalItems, "pdf");
       setProgress(`Đã xuất PDF khổ A4 gồm ${finalItems.length} tem nhãn.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Lỗi khi xuất PDF.");

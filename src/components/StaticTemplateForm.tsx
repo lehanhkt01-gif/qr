@@ -23,7 +23,11 @@ import {
 } from "@/lib/qr-types";
 
 interface StaticTemplateFormProps {
-  onPayloadChange: (payload: string, titleHint: string) => void;
+  onPayloadChange: (
+    payload: string,
+    titleHint: string,
+    category?: StaticTemplateKind
+  ) => void;
 }
 
 const TEMPLATES: {
@@ -75,23 +79,25 @@ export function StaticTemplateForm({
 
   useEffect(() => {
     if (kind === "URL") {
-      onPayloadChange(urlValue.trim(), "qr-link");
+      onPayloadChange(urlValue.trim(), "qr-link", "URL");
     } else if (kind === "TEXT") {
-      onPayloadChange(textValue, "qr-van-ban");
+      onPayloadChange(textValue, "qr-van-ban", "TEXT");
     } else if (kind === "WIFI") {
       onPayloadChange(
         wifi.ssid.trim() ? buildWifiPayload(wifi) : "",
-        `wifi-${wifi.ssid || "easup"}`
+        `wifi-${wifi.ssid || "easup"}`,
+        "WIFI"
       );
     } else if (kind === "VCARD") {
       onPayloadChange(
         vcard.fullName.trim() ? buildVCardPayload(vcard) : "",
-        `danh-thiep-${vcard.fullName || "easup"}`
+        `danh-thiep-${vcard.fullName || "easup"}`,
+        "VCARD"
       );
     } else if (kind === "GEO") {
-      onPayloadChange(buildGeoPayload(geo), "vi-tri-gps");
+      onPayloadChange(buildGeoPayload(geo), "vi-tri-gps", "GEO");
     } else if (kind === "CONTACT") {
-      onPayloadChange(buildContactPayload(contact), "lien-he-nhanh");
+      onPayloadChange(buildContactPayload(contact), "lien-he-nhanh", "CONTACT");
     }
   }, [kind, urlValue, textValue, wifi, vcard, geo, contact, onPayloadChange]);
 
